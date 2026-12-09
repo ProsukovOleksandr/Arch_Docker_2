@@ -1,0 +1,48 @@
+
+services:
+  db:
+    image: postgres:16
+    container_name: hexagonal_db
+    restart: always
+    environment:
+      POSTGRES_DB: ${DB_NAME:-orders}
+      POSTGRES_USER: ${DB_USER:-orders}
+      POSTGRES_PASSWORD: ${DB_PASS:-orders}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-orders} -d ${DB_NAME:-orders}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: .
+    container_name: hexagonal_api
+    restart: always
+    ports:
+      - "8081:8081"
+    environment:
+      PORT: ${PORT:-8081}
+      REPO_ADAPTER: ${REPO_ADAPTER:-db}
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-orders}
+      DB_USER: ${DB_USER:-orders}
+      DB_PASS: ${DB_PASS:-orders}
+      CSV_PATH: /data/orders.csv
+    volumes:
+      - csv_data:/data
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8081/health')"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+volumes:
+  postgres_data:
+  csv_data:
